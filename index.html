@@ -67,9 +67,9 @@ const money=v=>{v=v.trim();if(!/^\$?\d[\d,]*(\.\d*)?$/.test(v))return v;const [a
 function layout(g,final){
   const iw=photo?photo.width:5,ih=photo?photo.height:7,k=Math.min(ROOM.w/iw,ROOM.h/ih)*(photo?zoom:1),w=iw*k,h=ih*k,vw=Math.min(w,ROOM.w),vh=Math.min(h,ROOM.h);
   const row=Math.max(vw,680),max=row-LOGO-36,p=money($('price').value),n=$('name').value.trim(),l=$('line').value.trim(),text=[];
-  if(n)text.push({...fit(g,n,70,'Name',50,max),color:'#fff',lead:1.05,after:l?8:28});
-  if(l)text.push({...fit(g,l,34,'Text',28,max),color:'#a6a6ac',lead:1.25,after:28});
-  if(p||!final)text.push({...fit(g,p||'$0',176,'Price',70,max),color:p?'#fff':'#3f3f44',lead:.8,after:0});
+  if(n)text.push({...fit(g,n,70,'Name',50,max),color:'#fff',lead:1.05,after:l?8:22});
+  if(l)text.push({...fit(g,l,34,'Text',28,max),color:'#a6a6ac',lead:1.25,after:22});
+  if(p||!final)text.push({...fit(g,p||'$0',112,'Price',60,max),color:p?'#fff':'#3f3f44',lead:.8,after:0});
   const tall=text.reduce((s,b)=>s+b.lines.length*b.size*b.lead+b.after,0),info=Math.max(tall,LOGO),y=MID-(vh+GAP+info)/2;
   return{w,h,vw,vh,x:(W-vw)/2,y,row,text,tall,info,left:(W-row)/2,top:y+vh+GAP}}
 const frame=()=>layout(cv.getContext('2d'));
