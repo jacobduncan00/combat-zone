@@ -3,36 +3,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Combat Zone story maker</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#121214">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <style>
-@font-face{font-family:Head;src:url(fonts/head.woff2)}
+@font-face{font-family:Price;src:url(fonts/price.woff2)}
 @font-face{font-family:Name;src:url(fonts/name.woff2)}
 @font-face{font-family:Text;src:url(fonts/text.woff2)}
 @font-face{font-family:Strong;src:url(fonts/strong.woff2)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{color-scheme:dark;background:#0e0e10}
+html{color-scheme:dark;background:#121214}
 body{margin:0;color:#fff;font:16px/1.4 Text,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:920px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px;display:grid;gap:20px}
 #wrap{position:relative;justify-self:center}
-canvas{display:block;height:min(56vh,560px);aspect-ratio:9/16;border-radius:14px;border:1px solid #2c2c30;background:#000}
+canvas{display:block;height:min(56vh,560px);aspect-ratio:9/16;border-radius:14px;border:1px solid #2c2c30;background:#121214}
 canvas.move{touch-action:none;cursor:grab}
 form{display:grid;gap:14px;align-content:start}
 label{display:grid;gap:6px;font-family:Strong,system-ui;font-size:15px}
-input[type=text]{width:100%;height:50px;padding:0 14px;border:1px solid #38383d;border-radius:12px;background:#17171a;color:#fff;font:17px Text,system-ui}
+input[type=text]{width:100%;height:50px;padding:0 14px;border:1px solid #38383d;border-radius:12px;background:#1c1c1f;color:#fff;font:17px Text,system-ui}
 input::placeholder{color:#8e8e93}
-input[type=range]{width:100%;height:32px;margin:0;accent-color:#fff}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:#d92d20}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
-.btn{display:flex;align-items:center;justify-content:center;min-height:50px;padding:0 18px;border:0;border-radius:12px;background:#222226;color:#fff;font:16px Strong,system-ui;cursor:pointer}
-.main{background:#fff;color:#0b0b0d}
-.btn:disabled{background:#222226;color:#8e8e93;cursor:default}
+.btn{display:flex;align-items:center;justify-content:center;min-height:50px;padding:0 18px;border:0;border-radius:12px;background:#2a2a2e;color:#fff;font:16px Strong,system-ui;cursor:pointer}
+.main{background:#d92d20}
+.btn:disabled{background:#2a2a2e;color:#8e8e93;cursor:default}
 .row{display:flex;gap:10px}.row>*{flex:1}
 .adj{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}
-#bar{position:sticky;bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:#0e0e10}
+#bar{position:sticky;bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:#121214}
 #msg{margin:0;color:#b4b4ba;font-size:15px}#msg:empty{display:none}
 :focus-visible,input[type=file]:focus-visible+.btn{outline:3px solid #fff;outline-offset:2px}
-dialog{width:min(92vw,380px);max-height:94vh;padding:16px;border:1px solid #2c2c30;border-radius:16px;background:#0e0e10;color:#fff}
+dialog{width:min(92vw,380px);max-height:94vh;padding:16px;border:1px solid #2c2c30;border-radius:16px;background:#121214;color:#fff}
 dialog::backdrop{background:rgba(0,0,0,.8)}
 dialog img{display:block;height:min(64vh,560px);max-width:100%;object-fit:contain;margin:0 auto;-webkit-touch-callout:default}
 dialog p{margin:12px 0;text-align:center}dialog .btn{width:100%}
@@ -52,37 +52,31 @@ dialog p{margin:12px 0;text-align:center}dialog .btn{width:100%}
 <dialog id="dlg" aria-label="Finished story"><img id="out" alt="Finished story"><p>Press and hold the picture to save it.</p><button type="button" class="btn" id="close">Close</button></dialog>
 <script>
 const $=id=>document.getElementById(id),cv=$('cv'),W=1080,H=1920,M=64;
-const PANEL={x:M,y:420,w:W-2*M,h:810},ROOM={x:M+36,y:456,w:W-2*M-72,h:738}; // the panel, and the most the photo may fill
+const ROOM={x:M,y:432,w:W-2*M,h:780}; // the most the photo may fill
 let photo=null,zoom=1,cx=.5,cy=.5,blob=null,job=0,timer=0;
 const logo=new Image();logo.src='logo.png';
 
-// Headings are set tight, a letter at a time: Safari's canvas has no letter spacing
-const tight=(g,t,size)=>[...t].reduce((w,c)=>w+g.measureText(c).width-.035*size,.035*size);
-function heading(g,t,x,y,size,font,max,min){
-  g.font=size+'px '+font;while(size>min&&tight(g,t,size)>max)g.font=(size-=2)+'px '+font;
-  while(t.length>1&&tight(g,t,size)>max)t=t.slice(0,-2).trimEnd()+'…';
-  for(const c of t){g.fillText(c,x,y);x+=g.measureText(c).width-.035*size}}
-function plain(g,t,x,y,size,font,max,min){
-  g.font=size+'px '+font;while(size>min&&g.measureText(t).width>max)g.font=--size+'px '+font;
-  while(t.length>1&&g.measureText(t).width>max)t=t.slice(0,-2).trimEnd()+'…';g.fillText(t,x,y)}
+// One centred line, smaller if it has to be, cut short if even that is too wide
+function line(g,t,y,size,font,color,min){
+  g.font=size+'px '+font;while(size>min&&g.measureText(t).width>W-2*M)g.font=(size-=2)+'px '+font;
+  while(t.length>1&&g.measureText(t).width>W-2*M)t=t.slice(0,-2).trimEnd()+'…';g.fillStyle=color;g.fillText(t,W/2,y)}
 const money=v=>{v=v.trim();if(!/^\$?\d[\d,]*(\.\d*)?$/.test(v))return v;const [a,b]=v.replace(/[$,]/g,'').split('.');return '$'+a.replace(/\B(?=(\d{3})+$)/g,',')+(b?'.'+b:'')};
 
 function frame(){ // where the photo shows, and its full size at this zoom
   const k=Math.min(ROOM.w/photo.width,ROOM.h/photo.height)*zoom,w=photo.width*k,h=photo.height*k,vw=Math.min(w,ROOM.w),vh=Math.min(h,ROOM.h);
   return{w,h,vw,vh,x:ROOM.x+(ROOM.w-vw)/2,y:ROOM.y+(ROOM.h-vh)/2}}
 function paint(g,final){
-  g.fillStyle='#000';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';g.textAlign='left';
-  if(logo.naturalWidth)g.drawImage(logo,58,206,184,184);
-  g.font='31px Strong';const bw=g.measureText('Story sale').width+52;
-  g.fillStyle='#222226';g.beginPath();g.roundRect(W-M-bw,266,bw,64,16);g.fill();g.fillStyle='#fff';g.fillText('Story sale',W-M-bw+26,309);
-  g.beginPath();g.roundRect(PANEL.x+1,PANEL.y+1,PANEL.w-2,PANEL.h-2,32);g.fillStyle='#17171a';g.fill();g.strokeStyle='#232326';g.lineWidth=2;g.stroke();
-  if(photo){const f=frame();g.save();g.beginPath();g.roundRect(f.x,f.y,f.vw,f.vh,12);g.clip();g.imageSmoothingQuality='high';g.drawImage(photo,f.x-(f.w-f.vw)*cx,f.y-(f.h-f.vh)*cy,f.w,f.h);g.restore()}
-  else if(!final){g.fillStyle='#8e8e93';g.textAlign='center';g.font='48px Strong';g.fillText('Tap to add the card',W/2,PANEL.y+PANEL.h/2+16);g.textAlign='left'}
-  const wide=W-2*M,p=money($('price').value),n=$('name').value.trim(),l=$('line').value.trim();
-  g.fillStyle=p||final?'#fff':'#3a3a3f';heading(g,p||(final?'':'$0'),58,1408,172,'Head',wide,60);
-  g.fillStyle='#fff';if(n)heading(g,n,M,1500,56,'Name',wide,34);
-  g.fillStyle='#b4b4ba';if(l)plain(g,l,M,1555,33,'Text',wide,24);
-  g.fillStyle='#fff';g.font='33px Strong';g.fillText('DM to claim',M,1656)}
+  g.fillStyle='#121214';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';g.textAlign='center';
+  if(logo.naturalWidth)g.drawImage(logo,W/2-98,206,196,196);
+  if(photo){const f=frame();g.save();g.beginPath();g.roundRect(f.x,f.y,f.vw,f.vh,16);g.clip();g.imageSmoothingQuality='high';g.drawImage(photo,f.x-(f.w-f.vw)*cx,f.y-(f.h-f.vh)*cy,f.w,f.h);g.restore()}
+  else if(!final){g.fillStyle='#1c1c1f';g.beginPath();g.roundRect(W/2-279,ROOM.y,558,ROOM.h,16);g.fill();line(g,'Tap to add the card',ROOM.y+ROOM.h/2+16,46,'Strong','#9a9aa0',46)}
+  // name, details, price and button as one block, centred in the space under the card whichever of them are filled in
+  const p=money($('price').value),n=$('name').value.trim(),l=$('line').value.trim(),rows=[];
+  if(n)rows.push([70,y=>line(g,n,y+52,66,'Name','#fff',40)]);
+  if(l)rows.push([50,y=>line(g,l,y+33,33,'Text','#a6a6ac',24)]);
+  rows.push([164,y=>line(g,p||(final?'':'$0'),y+142,152,'Price',p||final?'#fff':'#3f3f44',60)]);
+  rows.push([118,y=>{g.font='38px Strong';const w=g.measureText('DM to claim').width+88;g.fillStyle='#d92d20';g.beginPath();g.roundRect((W-w)/2,y+36,w,82,41);g.fill();line(g,'DM to claim',y+90,38,'Strong','#fff',38)}]);
+  let y=1452-rows.reduce((s,r)=>s+r[0],0)/2;for(const [h,put] of rows){put(y);y+=h}}
 function draw(){
   paint(cv.getContext('2d'),false);
   // the finished file is made ahead of the tap: a phone only opens its share menu straight from one
@@ -118,5 +112,5 @@ $('f').onsubmit=async e=>{
   const r=new FileReader();r.onload=()=>{$('out').src=r.result;$('dlg').showModal()};r.readAsDataURL(blob)};
 $('close').onclick=()=>$('dlg').close();
 logo.onload=draw;draw();
-Promise.all(['Head','Name','Text','Strong'].map(f=>document.fonts.load('40px '+f))).then(draw,draw);
+Promise.all(['Price','Name','Text','Strong'].map(f=>document.fonts.load('40px '+f))).then(draw,draw);
 </script></body></html>

@@ -4,4 +4,4 @@ Add a card photo and a price, get a 1080 × 1920 Instagram story. Everything run
 
 To change the logo, replace `logo.png` (square, transparent background).
 
-Type is Mona Sans, under the licence in `fonts/`.
+Type is Barlow and Barlow Condensed, under the licence in `fonts/`.
