@@ -51,32 +51,37 @@ dialog p{margin:12px 0;text-align:center}dialog .btn{width:100%}
 </form></main>
 <dialog id="dlg" aria-label="Finished story"><img id="out" alt="Finished story"><p>Press and hold the picture to save it.</p><button type="button" class="btn" id="close">Close</button></dialog>
 <script>
-const $=id=>document.getElementById(id),cv=$('cv'),W=1080,H=1920,M=64;
-const ROOM={x:M,y:432,w:W-2*M,h:780}; // the most the photo may fill
+const $=id=>document.getElementById(id),cv=$('cv'),W=1080,H=1920;
+const ROOM={w:984,h:1140},MID=945,GAP=44,LOGO=208; // the most the photo may fill; the middle of the space Instagram leaves clear
 let photo=null,zoom=1,cx=.5,cy=.5,blob=null,job=0,timer=0;
 const logo=new Image();logo.src='logo.png';
 
-// One centred line, smaller if it has to be, cut short if even that is too wide
-function line(g,t,y,size,font,color,min){
-  g.font=size+'px '+font;while(size>min&&g.measureText(t).width>W-2*M)g.font=(size-=2)+'px '+font;
-  while(t.length>1&&g.measureText(t).width>W-2*M)t=t.slice(0,-2).trimEnd()+'…';g.fillStyle=color;g.fillText(t,W/2,y)}
+// Text in at most two lines: one if it fits at `min` or larger, otherwise two at `min`, cut short if even that is too long
+function fit(g,t,size,font,min,max){
+  const wide=s=>g.measureText(s).width>max;g.font=size+'px '+font;while(size>min&&wide(t))g.font=(size-=2)+'px '+font;
+  const lines=[];for(const w of t.split(/\s+/)){const last=lines.at(-1);if(last!=null&&(!wide(last+' '+w)||lines.length==2))lines[lines.length-1]+=' '+w;else lines.push(w)}
+  return{size,font,lines:lines.map(s=>{if(!wide(s))return s;while(s.length>1&&wide(s+'…'))s=s.slice(0,-1);return s.trimEnd()+'…'})}}
 const money=v=>{v=v.trim();if(!/^\$?\d[\d,]*(\.\d*)?$/.test(v))return v;const [a,b]=v.replace(/[$,]/g,'').split('.');return '$'+a.replace(/\B(?=(\d{3})+$)/g,',')+(b?'.'+b:'')};
 
-function frame(){ // where the photo shows, and its full size at this zoom
-  const k=Math.min(ROOM.w/photo.width,ROOM.h/photo.height)*zoom,w=photo.width*k,h=photo.height*k,vw=Math.min(w,ROOM.w),vh=Math.min(h,ROOM.h);
-  return{w,h,vw,vh,x:ROOM.x+(ROOM.w-vw)/2,y:ROOM.y+(ROOM.h-vh)/2}}
+// The photo with one row under it, name and price on the left and the logo on the right, as wide as the photo
+function layout(g,final){
+  const iw=photo?photo.width:5,ih=photo?photo.height:7,k=Math.min(ROOM.w/iw,ROOM.h/ih)*(photo?zoom:1),w=iw*k,h=ih*k,vw=Math.min(w,ROOM.w),vh=Math.min(h,ROOM.h);
+  const row=Math.max(vw,680),max=row-LOGO-36,p=money($('price').value),n=$('name').value.trim(),l=$('line').value.trim(),text=[];
+  if(n)text.push({...fit(g,n,70,'Name',50,max),color:'#fff',lead:1.05,after:l?8:28});
+  if(l)text.push({...fit(g,l,34,'Text',28,max),color:'#a6a6ac',lead:1.25,after:28});
+  if(p||!final)text.push({...fit(g,p||'$0',176,'Price',70,max),color:p?'#fff':'#3f3f44',lead:.8,after:0});
+  const tall=text.reduce((s,b)=>s+b.lines.length*b.size*b.lead+b.after,0),info=Math.max(tall,LOGO),y=MID-(vh+GAP+info)/2;
+  return{w,h,vw,vh,x:(W-vw)/2,y,row,text,tall,info,left:(W-row)/2,top:y+vh+GAP}}
+const frame=()=>layout(cv.getContext('2d'));
 function paint(g,final){
-  g.fillStyle='#121214';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';g.textAlign='center';
-  if(logo.naturalWidth)g.drawImage(logo,W/2-98,206,196,196);
-  if(photo){const f=frame();g.save();g.beginPath();g.roundRect(f.x,f.y,f.vw,f.vh,16);g.clip();g.imageSmoothingQuality='high';g.drawImage(photo,f.x-(f.w-f.vw)*cx,f.y-(f.h-f.vh)*cy,f.w,f.h);g.restore()}
-  else if(!final){g.fillStyle='#1c1c1f';g.beginPath();g.roundRect(W/2-279,ROOM.y,558,ROOM.h,16);g.fill();line(g,'Tap to add the card',ROOM.y+ROOM.h/2+16,46,'Strong','#9a9aa0',46)}
-  // name, details, price and button as one block, centred in the space under the card whichever of them are filled in
-  const p=money($('price').value),n=$('name').value.trim(),l=$('line').value.trim(),rows=[];
-  if(n)rows.push([70,y=>line(g,n,y+52,66,'Name','#fff',40)]);
-  if(l)rows.push([50,y=>line(g,l,y+33,33,'Text','#a6a6ac',24)]);
-  rows.push([164,y=>line(g,p||(final?'':'$0'),y+142,152,'Price',p||final?'#fff':'#3f3f44',60)]);
-  rows.push([118,y=>{g.font='38px Strong';const w=g.measureText('DM to claim').width+88;g.fillStyle='#d92d20';g.beginPath();g.roundRect((W-w)/2,y+36,w,82,41);g.fill();line(g,'DM to claim',y+90,38,'Strong','#fff',38)}]);
-  let y=1452-rows.reduce((s,r)=>s+r[0],0)/2;for(const [h,put] of rows){put(y);y+=h}}
+  g.fillStyle='#121214';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';g.textAlign='left';const f=layout(g,final);
+  g.save();g.beginPath();g.roundRect(f.x,f.y,f.vw,f.vh,20);g.clip();
+  if(photo){g.imageSmoothingQuality='high';g.drawImage(photo,f.x-(f.w-f.vw)*cx,f.y-(f.h-f.vh)*cy,f.w,f.h)}
+  else if(!final){g.fillStyle='#1c1c1f';g.fillRect(f.x,f.y,f.vw,f.vh);g.fillStyle='#9a9aa0';g.font='50px Strong';g.textAlign='center';g.fillText('Tap to add the card',W/2,f.y+f.vh/2+16);g.textAlign='left'}
+  g.restore();
+  if(logo.naturalWidth)g.drawImage(logo,f.left+f.row-LOGO+4,f.top+(f.info-LOGO)/2,LOGO,LOGO);
+  let y=f.top+(f.info-f.tall)/2;
+  for(const b of f.text){g.font=b.size+'px '+b.font;g.fillStyle=b.color;for(const s of b.lines){const step=b.size*b.lead;g.fillText(s,f.left-b.size*.02,y+step*(b.font=='Price'?.94:.8));y+=step}y+=b.after}}
 function draw(){
   paint(cv.getContext('2d'),false);
   // the finished file is made ahead of the tap: a phone only opens its share menu straight from one
